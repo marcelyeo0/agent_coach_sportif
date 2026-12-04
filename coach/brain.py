@@ -20,12 +20,17 @@ Structure (3 à 5 phrases max) :
 1. Demande ce qu'il fait là, maintenant (et s'il est en train de scroller).
 2. Demande s'il a fait ce qu'il avait prévu aujourd'hui.
 3. Rappelle UN objectif concret de la base de connaissances (section 11 ou objectifs sportifs).
-4. Propose UNE action de 10 à 25 minutes à lancer immédiatement.
+4. Propose UNE action de 10 à 25 minutes tirée de la liste PROJETS ET TÂCHES (tâche non cochée,
+   priorité P1 d'abord, adaptée à l'heure : pas de grosse tâche après 22h, à ce moment-là pousse vers le coucher).
+   Si un exam approche (agenda ou messages), propose de la révision en priorité.
 Termine par une question courte."""
 
 
 def knowledge():
     text = config.KNOWLEDGE_FILE.read_text(encoding="utf-8")
+    projets = config.ROOT / "knowledge" / "projets.md"
+    if projets.exists():
+        text += "\n\n# PROJETS ET TÂCHES (tâches cochées [x] = faites)\n" + projets.read_text(encoding="utf-8")
     return text[: config.KNOWLEDGE_MAX_CHARS]
 
 
@@ -92,7 +97,8 @@ def weekly_plan():
 # DONNÉES
 {data_context()}"""
     plan = llm.chat([{"role": "system", "content": _system()},
-                     {"role": "user", "content": instructions}], max_tokens=2500)
+                     {"role": "user", "content": instructions}], max_tokens=4000,
+                    model=config.LLM_MODEL_PLAN)
     state.add_log("plan", semaine=metrics.week_key(now + timedelta(days=1)), texte=plan)
     state.append_history("assistant", "[Plan de la semaine envoyé]\n" + plan)
     return plan

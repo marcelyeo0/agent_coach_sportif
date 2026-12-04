@@ -6,12 +6,13 @@
   python -m coach strava-auth   → configuration Strava (une seule fois)
   python -m coach chat-id       → affiche ton chat_id Telegram (une seule fois)
   python -m coach test          → envoie un message de test
+  python -m coach llm-test      → vérifie la connexion au modèle de langage
 """
 import sys
 import traceback
 from datetime import datetime, timedelta
 
-from . import brain, charts, config, heart, metrics, scheduler, state, strava
+from . import brain, charts, config, heart, metrics, projects, scheduler, state, strava
 from . import telegram_api as tg
 
 HELP = """Commandes :
@@ -24,6 +25,8 @@ HELP = """Commandes :
 /vfc 65 — VFC (quand tu auras la montre)
 /salle squat 3x6 60kg, rdl 3x8 65kg — noter ta séance de salle
 /imprevu texte — un imprévu, je te dis comment réagir
+/projets — ta liste de tâches · /projet SAE : texte — ajouter · /fait 3 — cocher
+/next — je te propose quoi faire maintenant
 Sinon écris-moi normalement."""
 
 
@@ -65,6 +68,15 @@ def handle_message(text):
         if cmd == "/graphs":
             send_charts()
             return None
+        if cmd == "/projets":
+            return projects.list_text()
+        if cmd == "/projet":
+            return projects.add(arg)
+        if cmd == "/fait":
+            return projects.done(arg)
+        if cmd == "/next":
+            return brain.reply("Je suis disponible maintenant. Choisis UNE tâche de ma liste de projets adaptée à "
+                               "l'heure et à ma journée, et donne-moi la première action de 10 à 25 minutes.")
         if cmd == "/imprevu":
             state.add_log("imprevu", texte=arg)
             return brain.reply(f"Imprévu : {arg}\nDis-moi exactement comment adapter mes séances.")
@@ -163,12 +175,22 @@ def main(argv):
         tg.send_message(brain.weekly_plan())
     elif cmd == "graphs":
         send_charts()
+    elif cmd == "llm-test":
+        from . import llm
+        print("Modèles disponibles :", llm.list_models())
+        print("Réponse :", llm.chat([{"role": "user", "content": "Réponds juste : OK coach"}], max_tokens=50))
     elif cmd == "test":
         tg.send_message("Coach connecté ✅\n\n" + HELP)
     elif cmd == "chat-id":
-        for u in tg.get_updates():
+        me = tg.get_me()
+        print(f"Bot : @{me.get('username')}  →  https://t.me/{me.get('username')}")
+        updates = tg.get_updates()
+        if not updates:
+            print("Aucun message reçu. Ouvre le lien ci-dessus, appuie sur « Démarrer » (ou envoie « salut »),")
+            print("puis relance : python -m coach chat-id")
+        for u in updates:
             chat = (u.get("message") or {}).get("chat", {})
-            print(chat.get("id"), chat.get("first_name"), (u.get("message") or {}).get("text"))
+            print("TELEGRAM_CHAT_ID =", chat.get("id"), "| de :", chat.get("first_name"), "| message :", (u.get("message") or {}).get("text"))
     elif cmd == "strava-auth":
         print("1. Ouvre ce lien, autorise, puis copie le paramètre code=... de l'adresse (la page ne charge pas, c'est normal) :")
         print(strava.authorize_url())

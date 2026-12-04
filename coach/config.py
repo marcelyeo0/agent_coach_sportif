@@ -22,9 +22,10 @@ TELEGRAM_TOKEN = _env("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = _env("TELEGRAM_CHAT_ID")  # seul ce chat peut parler au bot
 
 # --- LLM (n'importe quelle API compatible OpenAI : ISIMA, Groq, OpenRouter, Mistral...) ---
-LLM_BASE_URL = _env("LLM_BASE_URL", "https://api.openai.com/v1")
+LLM_BASE_URL = _env("LLM_BASE_URL", "https://api.ia.limos.fr/v1")
 LLM_API_KEY = _env("LLM_API_KEY")
-LLM_MODEL = _env("LLM_MODEL", "gpt-4o-mini")
+LLM_MODEL = _env("LLM_MODEL", "general_nothink")
+LLM_MODEL_PLAN = _env("LLM_MODEL_PLAN", LLM_MODEL)  # modèle plus « réfléchi » pour le plan du dimanche
 KNOWLEDGE_MAX_CHARS = int(_env("KNOWLEDGE_MAX_CHARS", "60000"))
 
 # --- Strava ---

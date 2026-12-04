@@ -12,6 +12,12 @@ def _url(method):
     return f"https://api.telegram.org/bot{config.TELEGRAM_TOKEN}/{method}"
 
 
+def get_me():
+    r = requests.get(_url("getMe"), timeout=30)
+    r.raise_for_status()
+    return r.json().get("result", {})
+
+
 def get_updates(offset=None):
     params = {"timeout": 0}
     if offset is not None:

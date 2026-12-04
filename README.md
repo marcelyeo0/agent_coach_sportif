@@ -81,6 +81,10 @@ Pense à sauvegarder `data/` et `.env` : ces machines peuvent être réinitialis
 | `/fcrepos 52` · `/sommeil 7.5` · `/vfc 65` | suivi de récupération |
 | `/salle squat 3x6 60kg, rdl 3x8 65kg` | noter ta séance de salle (le coach ajuste les charges) |
 | `/imprevu j'ai un exam jeudi` | le coach adapte tes séances |
+| `/projets` | ta liste de tâches numérotée (fichier `knowledge/projets.md`) |
+| `/projet SAE : tester la route /login` | ajoute une tâche dans la bonne section (`/projet P1 Stage : ...` pour la priorité) |
+| `/fait 3` | coche la tâche n°3 |
+| `/next` | le coach choisit quoi faire maintenant, en une action de 10–25 min |
 | texte libre | question, réponse à un check-in, n'importe quoi |
 
 ## Faire évoluer l'agent
