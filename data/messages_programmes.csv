@@ -1,0 +1,8 @@
+jours;heure;type;consigne;actif
+dim;10:00;rappel;Rappelle la sortie longue du jour (ou le repos si c'est prévu) et le ravitaillement de 60 g de glucides par heure.;oui
+mar,jeu;12:30;rappel;Rappelle de manger un vrai repas maintenant si la séance est à 14h, et ce qu'est la séance du jour.;oui
+ven;17:30;rappel;Rappelle la séance de salle jambes du soir : charges modérées, séries comptées, 2 reps en réserve.;oui
+tous;08:00;texte;Bonjour ! Envoie-moi ta FC au réveil (/fcrepos 52) et ton sommeil (/sommeil 7.5).;oui
+lun,mar,mer,jeu,ven;19:30;motivation;Créneau à risque de scroll après les cours. Demande où il en est de son travail de la soirée.;oui
+lun,mar,mer,jeu,ven;22:00;motivation;Créneau à risque de scroll du soir. Demande s'il a fait ce qu'il avait prévu et pousse vers le coucher (sommeil 7h30-9h).;oui
+sam,dim;15:00;motivation;Après-midi de week-end : demande ce qu'il a accompli depuis le matin et rappelle le violon.;oui
