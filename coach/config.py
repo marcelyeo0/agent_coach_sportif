@@ -21,11 +21,18 @@ def _env(key, default=None):
 TELEGRAM_TOKEN = _env("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = _env("TELEGRAM_CHAT_ID")  # seul ce chat peut parler au bot
 
-# --- LLM (n'importe quelle API compatible OpenAI : ISIMA, Groq, OpenRouter, Mistral...) ---
+# --- LLM principal (n'importe quelle API compatible OpenAI : Gemini, ISIMA, Groq, OpenRouter...) ---
 LLM_BASE_URL = _env("LLM_BASE_URL", "https://api.ia.limos.fr/v1")
 LLM_API_KEY = _env("LLM_API_KEY")
 LLM_MODEL = _env("LLM_MODEL", "general_nothink")
 LLM_MODEL_PLAN = _env("LLM_MODEL_PLAN", LLM_MODEL)  # modèle plus « réfléchi » pour le plan du dimanche
+# Si renseigné (ex. « low »), ajouté au JSON : limite les tokens de réflexion de Gemini 3
+LLM_REASONING_EFFORT = _env("LLM_REASONING_EFFORT")
+
+# --- LLM de secours (LIMOS), utilisé seulement si le principal échoue ; vide = pas de secours ---
+LLM_FALLBACK_BASE_URL = _env("LLM_FALLBACK_BASE_URL")
+LLM_FALLBACK_API_KEY = _env("LLM_FALLBACK_API_KEY")
+LLM_FALLBACK_MODEL = _env("LLM_FALLBACK_MODEL")
 KNOWLEDGE_MAX_CHARS = int(_env("KNOWLEDGE_MAX_CHARS", "60000"))
 
 # --- Strava ---
@@ -33,8 +40,23 @@ STRAVA_CLIENT_ID = _env("STRAVA_CLIENT_ID")
 STRAVA_CLIENT_SECRET = _env("STRAVA_CLIENT_SECRET")
 STRAVA_REFRESH_TOKEN = _env("STRAVA_REFRESH_TOKEN")
 
-# --- Agenda (adresse secrète iCal de Google Agenda) ---
+# --- Agenda (adresse secrète iCal de Google Agenda : lecture seule, utilisée en repli) ---
 CALENDAR_ICS_URL = _env("CALENDAR_ICS_URL")
+
+# --- Google Agenda via un compte de service (lecture + écriture des séances du coach) ---
+GCAL_SERVICE_ACCOUNT_FILE = ROOT / _env("GCAL_SERVICE_ACCOUNT_FILE", "secrets/gcal.json")  # clé JSON du compte
+GCAL_ID = _env("GCAL_ID")  # identifiant de l'agenda (ton adresse Gmail pour l'agenda principal)
+GCAL_WRITE = (_env("GCAL_WRITE", "non") or "").strip().lower() in ("oui", "o", "yes", "1", "true")
+
+
+def _liste(key):
+    return [x.strip() for x in (_env(key, "") or "").split(",") if x.strip()]
+
+
+# Agendas Google lus en plus de GCAL_ID (lecture seule, le coach n'y écrit jamais)
+GCAL_READ_IDS = _liste("GCAL_READ_IDS")
+# Flux iCal lus en plus (ex. emploi du temps ADE de l'école), lecture seule
+EXTRA_ICS_URLS = _liste("EXTRA_ICS_URLS")
 
 # --- Physiologie (à mettre à jour après chaque test) ---
 FTP = float(_env("FTP_W", "185"))

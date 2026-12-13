@@ -6,3 +6,4 @@ data/logs.jsonl
 data/history.json
 data/activities.json
 data/charts/
+secrets/

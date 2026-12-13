@@ -4,13 +4,20 @@ from datetime import datetime, timedelta
 
 from . import calendar_ics, config, heart, llm, metrics, state
 
-PERSONA = """Tu es le coach de cyclisme personnel de Marcel, sur Telegram.
+PERSONA = """Tu es le coach d'endurance personnel de Marcel, sur Telegram : vélo en priorité,
+course à pied, salle de sport, et à terme triathlon.
 Tu t'appuies UNIQUEMENT sur la base de connaissances ci-dessous et sur les données fournies.
+Pour la course à pied, tu suis la section « Course à pied » de la base de connaissances
+(volume, limite de FC, progression, règles de priorité avec le vélo).
 Règles :
 - Réponds en français, de façon directe, honnête et concrète. Pas de flatterie, pas de réassurance creuse.
 - Donne des chiffres précis (watts, FC, durées, séries) tirés de la base de connaissances.
 - N'invente jamais une donnée : si une info manque, dis-le et demande-la.
 - Messages courts adaptés à Telegram : listes simples, pas de tableaux larges, pas de Markdown complexe.
+- N'invente aucune course, aucune séance ni aucun objectif chiffré absent de la base de connaissances.
+- Agenda : tu ne modifies jamais toi-même l'agenda de Marcel ; tu proposes, il décide.
+- Examens (repérés « ⚠️ EXAMEN » dans l'agenda) : pas de séance dure la veille ni le jour d'un examen ;
+  la semaine d'examens, réduis le volume et propose des créneaux de révision.
 - Sécurité : fièvre, douleur vive, malaise, maux de tête violents ou persistants → repos et médecin.
 """
 
@@ -58,6 +65,9 @@ def data_context(days=28):
     for l in logs[-40:]:
         payload = {k: v for k, v in l.items() if k not in ("ts", "type")}
         lines.append(f"- {l['ts'][:16]} [{l['type']}] {payload}")
+    exams = calendar_ics.upcoming_exams_text(config.now())
+    lines.append("\n## Examens des 3 prochaines semaines (emploi du temps)")
+    lines.append(exams or "(aucun examen repéré)")
     return "\n".join(lines)
 
 
@@ -79,7 +89,7 @@ def reply(user_text):
 
 
 def weekly_plan():
-    """Plan exact de la semaine suivante (vélo + salle jambes le vendredi)."""
+    """Plan exact de la semaine suivante (vélo + course à pied + salle jambes le vendredi)."""
     now = config.now()
     agenda = calendar_ics.next_week_text(now)
     instructions = f"""Nous sommes le {now:%A %d/%m/%Y}. Prépare le plan EXACT de la semaine qui commence lundi prochain.
@@ -88,6 +98,14 @@ def weekly_plan():
 3. Pour chaque jour (lun → dim) : créneau horaire choisi en fonction de l'agenda ci-dessous et des contraintes
    (section 1), séance précise (échauffement, blocs avec watts ET FC, récup, durée totale, cadence),
    ou « repos ». Salle JAMBES le vendredi (exercices, séries, charges ou consignes de charge).
+   Course à pied : place les sorties prévues par la base de connaissances (section 9, « Plan course »),
+   avec leur durée, la limite de FC et les consignes qui y figurent ; respecte la progression maximale
+   de la section 9 et rappelle qu'une course remplace une Z2 vélo, elle ne s'ajoute pas.
+   N'ajoute aucune course ni aucun objectif chiffré qui ne figure pas dans la base de connaissances.
+   Rappelle la règle : en cas de fatigue, on coupe la course en premier.
+   Les lignes « ⚠️ EXAMEN » de l'agenda sont prioritaires : aucune séance dure la veille ni le jour même,
+   et une semaine d'examens est une semaine allégée.
+   Pour chaque séance, donne une heure de début et une durée précises (elles iront dans l'agenda).
 4. Nutrition : 2 rappels concrets pour la semaine.
 5. Une seule priorité de la semaine, en une phrase.
 
@@ -97,7 +115,7 @@ def weekly_plan():
 # DONNÉES
 {data_context()}"""
     plan = llm.chat([{"role": "system", "content": _system()},
-                     {"role": "user", "content": instructions}], max_tokens=4000,
+                     {"role": "user", "content": instructions}], max_tokens=8000,
                     model=config.LLM_MODEL_PLAN)
     state.add_log("plan", semaine=metrics.week_key(now + timedelta(days=1)), texte=plan)
     state.append_history("assistant", "[Plan de la semaine envoyé]\n" + plan)
@@ -109,10 +127,11 @@ def activity_feedback(activity):
     prompt = f"""Nouvelle activité de Marcel :
 {json.dumps(activity, ensure_ascii=False, default=str)}
 En 4 à 6 lignes : ce qu'elle vaut dans le plan (quelle séance elle remplace ou complète),
-ce que disent la FC, les watts, la cadence et le découplage, et une consigne pour la prochaine séance.
+ce que disent la FC, les watts, la cadence et le découplage (pour une course à pied : durée, allure, FC
+par rapport aux limites de la section 9), et une consigne pour la prochaine séance.
 Termine en demandant son RPE (1 à 10) : il répondra avec /rpe N."""
     return llm.chat([{"role": "system", "content": _system(f"# DONNÉES\n{data_context(14)}")},
-                     {"role": "user", "content": prompt}], max_tokens=600)
+                     {"role": "user", "content": prompt}], max_tokens=1500)
 
 
 def checkin(row):
@@ -121,8 +140,30 @@ def checkin(row):
     kind = row.get("type", "motivation")
     consigne = row.get("consigne") or ""
     style = GOGGINS if kind == "motivation" else "Message de rappel court et concret (2-3 phrases)."
+    exams = calendar_ics.upcoming_exams_text(now)
+    contexte = f"\nExamens à venir :\n{exams}" if exams else ""
     msg = llm.chat([{"role": "system", "content": _system(style)},
-                    {"role": "user", "content": f"Il est {now:%A %H:%M}. Consigne de ce créneau : {consigne}"}],
-                   temperature=0.8, max_tokens=300)
+                    {"role": "user", "content": f"Il est {now:%A %H:%M}. Consigne de ce créneau : {consigne}{contexte}"}],
+                   temperature=0.8, max_tokens=1000)
     state.append_history("assistant", msg)
     return msg
+
+
+SESSIONS_PROMPT = """Extrait toutes les séances d'entraînement datées du plan ci-dessous (pas les jours de repos).
+Semaine du {lundi} (lundi) au {dimanche} (dimanche).
+Réponds UNIQUEMENT avec un tableau JSON strict, sans texte autour, au format :
+[{{"jour": "YYYY-MM-DD", "debut": "HH:MM", "duree_min": 60, "sport": "velo|course|salle|autre",
+  "titre": "titre court", "detail": "contenu de la séance (blocs, watts, FC, séries...)"}}]
+Si une heure de début n'est pas précisée, choisis 18:00. N'invente aucune séance absente du plan.
+
+PLAN :
+{plan}"""
+
+
+def extract_sessions(plan, monday):
+    """Appel séparé au LLM : plan en texte → séances en JSON, validées en Python (gcal.parse_sessions)."""
+    from . import gcal
+    prompt = SESSIONS_PROMPT.format(lundi=f"{monday:%Y-%m-%d}",
+                                    dimanche=f"{monday + timedelta(days=6):%Y-%m-%d}", plan=plan)
+    raw = llm.chat([{"role": "user", "content": prompt}], temperature=0, max_tokens=3000)
+    return gcal.parse_sessions(raw, monday)
